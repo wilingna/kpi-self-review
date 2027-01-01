@@ -25,7 +25,7 @@ const EN = {
   'KEY_SET': 'Key set', 'API Key 已保存 ✓': 'Key saved ✓', '已清除 API Key': 'Key removed', '请先在页面顶部填写 API Key': 'Add your API key at the top of the page first', '模型没有返回内容，请重试': 'The model sent nothing back. Try again',
   'API错误：': 'API error: ', '没能读懂这张表': 'Could not make sense of this sheet', '识别完成 · {0}个大类': 'Done. {0} KPIs found', '识别失败，请手动输入': 'Could not read it. Type it in instead',
   '识别失败：{0}\n\n可以改用下方「文字输入」手动录入': 'Could not read it: {0}\n\nYou can type your KPIs in below instead.', '请先输入KPI结构': 'Type your KPIs first', '解析中…': 'Sorting…', 'AI 解析失败，已按文字规则拆分：{0}': 'The model failed, so the text was split by line: {0}',
-  'KPI指标{0}': 'KPI {0}', '子指标{0}': 'Sub-item {0}', '子指标描述': 'Sub-item', 'KPI大类名称': 'KPI name', '删除': 'Delete', '＋ 添加子指标': '＋ Add a sub-item', '新指标': 'New KPI', '至少保留一个KPI大类': 'Keep at least one KPI',
+  'KPI指标{0}': 'KPI {0}', '子指标{0}': 'Sub-item {0}', '子指标描述': 'Sub-item', 'KPI大类名称': 'KPI name', '删除': 'Delete', '＋ 添加子指标': '＋ Add a sub-item', '新指标': 'New KPI', '未打分': 'No score', '还有 {0} 项没打分': '{0} still to score', '至少保留一个KPI大类': 'Keep at least one KPI',
   '总权重 100%': 'Total weight 100%', '总权重 {0}%': 'Total weight {0}%', '权重总和为{0}%，确定继续？': 'The weights add up to {0}%. Continue?', '权重 {0}%': 'Weight {0}%', '你的完成情况（关键事实/数据）': 'What you did, with numbers',
   '用大白话写你做了什么、关键数据是多少\n例：组织5场培训，200人参与，满意度91%': 'Plain words are fine.\ne.g. Ran 5 workshops, 200 people came, 91% were happy with them', '✦ AI 生成的绩效描述': '✦ The polished version', '点击左边的「AI 生成」按钮…': 'Press the button below…',
   '自评分数（60–100）': 'Your score (60–100)', '未达成 65': 'Missed 65', '基本达成 75': 'Nearly 75', '达成 85': 'Met 85', '超额 95': 'Exceeded 95', '✦ AI 生成绩效描述': '✦ Write it for me', '请先填写完成情况': 'Write what you did first',
@@ -64,6 +64,7 @@ function translate(root) {
 </script>
 <style>
 html:not(.ready) body{visibility:hidden}
+.score-range.unset{opacity:.35}
 .lang{position:absolute;top:18px;right:20px;font-size:12px;color:var(--muted)}
 input[type=number].wt-inp,input[type=number].score-box{width:76px;flex:none}
 .lang a{color:var(--muted);text-decoration:none}.lang a.on{color:var(--text)}
@@ -735,8 +736,8 @@ textarea{min-height:70px}
     <div class="score-header">
       <div class="score-header-left">
         <div class="score-header-label">加权总分</div>
-        <div class="live-score" id="live-score">—</div>
-        <div class="score-sub">满分 100 分 · 实时更新</div>
+        <div class="live-score" id="live-score">-</div>
+        <div class="score-sub" id="live-note">满分 100 分 · 实时更新</div>
       </div>
       <button class="btn btn-ghost btn-sm" onclick="genAll()" id="gen-all-btn">✦ 全部 AI 生成</button>
     </div>
@@ -1159,8 +1160,8 @@ function makeFillCard(cat, ci) {
       <div style="margin-bottom:14px">
         <div style="font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:8px">自评分数（60–100）</div>
         <div class="score-row">
-          <input type="range" class="score-range" id="rng${ci}" min="60" max="100" value="82" oninput="syncR(${ci})">
-          <input type="number" class="score-box" id="scr${ci}" min="60" max="100" value="82" oninput="syncN(${ci})">
+          <input type="range" class="score-range unset" id="rng${ci}" min="60" max="100" value="80" oninput="syncR(${ci})">
+          <input type="number" class="score-box" id="scr${ci}" min="60" max="100" value="" placeholder="-" oninput="syncN(${ci})" onchange="clampN(${ci})">
         </div>
         <div class="quick-row">
           <button class="qbtn" style="color:var(--red);border-color:var(--red)" onclick="qs(${ci},65)">未达成 65</button>
@@ -1177,20 +1178,22 @@ function makeFillCard(cat, ci) {
   return d;
 }
 
-function syncR(ci){document.getElementById('scr'+ci).value=document.getElementById('rng'+ci).value;updateLive()}
-function syncN(ci){document.getElementById('rng'+ci).value=document.getElementById('scr'+ci).value;updateLive()}
-function qs(ci,v){document.getElementById('scr'+ci).value=v;document.getElementById('rng'+ci).value=v;updateLive()}
-function getScr(ci){return parseInt(document.getElementById('scr'+ci)?.value)||82}
+// No score until the person gives one.
+function setScr(ci,v){document.getElementById('scr'+ci).value=v;const r=document.getElementById('rng'+ci);r.value=v===''?80:v;r.classList.toggle('unset',v==='');updateLive()}
+function syncR(ci){setScr(ci,document.getElementById('rng'+ci).value)}
+function syncN(ci){const v=document.getElementById('scr'+ci).value,r=document.getElementById('rng'+ci);r.classList.toggle('unset',v==='');if(v!=='')r.value=v;updateLive()}
+function clampN(ci){const v=parseInt(document.getElementById('scr'+ci).value);setScr(ci,Number.isNaN(v)?'':Math.min(100,Math.max(60,v)))}
+function qs(ci,v){setScr(ci,v)}
+function getScr(ci){const v=parseInt(document.getElementById('scr'+ci)?.value);return Number.isNaN(v)||v<60||v>100?null:v}
+function unscored(){return cats.filter((_,i)=>getScr(i)===null).length}
+function totalScr(){return unscored()?null:Math.round(cats.reduce((a,c,i)=>a+getScr(i)*c.weight/100,0)*10)/10}
+function colorOf(n){return n===null?'var(--muted)':n>=90?'var(--green)':n>=80?'var(--blue)':n>=70?'var(--gold)':'var(--red)'}
 
 function updateLive() {
-  let t=0;
-  cats.forEach((_,i)=>t+=getScr(i)*cats[i].weight/100);
-  const n=Math.round(t*10)/10;
-  const el=document.getElementById('live-score');
-  if(el){
-    el.textContent=n;
-    el.style.color=n>=90?'var(--green)':n>=80?'var(--blue)':n>=70?'var(--gold)':'var(--red)';
-  }
+  const n=totalScr(), el=document.getElementById('live-score'), left=unscored();
+  if(el){ el.textContent=n===null?'-':n; el.style.color=colorOf(n); }
+  const note=document.getElementById('live-note');
+  if(note) note.textContent=left?tr('还有 {0} 项没打分',left):tr('满分 100 分 · 实时更新');
 }
 
 async function genOne(ci) {
@@ -1236,7 +1239,7 @@ async function genAll() {
   btn.disabled=false; btn.textContent=tr('✦ 全部 AI 生成');
 }
 
-const levelOf = n => tr(n>=92?'超额完成':n>=82?'达成预期':n>=72?'基本达成':'待提升');
+const levelOf = n => n===null ? tr('未打分') : tr(n>=92?'超额完成':n>=82?'达成预期':n>=72?'基本达成':'待提升');
 
 function getDesc(ci) {
   return document.getElementById('out'+ci)?.value.trim() ||
@@ -1248,30 +1251,27 @@ function getDesc(ci) {
 //  RESULT
 // ═══════════════════════════════════════
 function buildResult() {
-  let total=0;
   let tblH=`<thead><tr><th>KPI大类</th><th>权重</th><th>自评分</th><th style="width:120px">分布</th><th>加权得分</th></tr></thead><tbody>`;
   cats.forEach((cat,i)=>{
-    const s=getScr(i), w=cat.weight, ws=Math.round(s*w)/100;
-    total+=ws;
-    const pct=((s-60)/40*100).toFixed(0);
-    const col=s>=90?'var(--green)':s>=80?'var(--blue)':s>=70?'var(--gold)':'var(--red)';
+    const s=getScr(i), w=cat.weight;
+    const pct=s===null?0:((s-60)/40*100).toFixed(0);
+    const col=colorOf(s);
     tblH+=`<tr>
       <td>${esc(cat.name)}</td><td>${w}%</td>
-      <td style="font-weight:700;color:${col}">${s}</td>
+      <td style="font-weight:700;color:${col}">${s===null?tr('未打分'):s}</td>
       <td><div class="bar-wrap"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div></td>
-      <td style="color:${col}">${ws.toFixed(1)}</td>
+      <td style="color:${col}">${s===null?'-':(s*w/100).toFixed(1)}</td>
     </tr>`;
   });
-  const fin=Math.round(total*10)/10;
-  const fc=fin>=90?'var(--green)':fin>=80?'var(--blue)':'var(--gold)';
-  tblH+=`<tr><td colspan="3" style="text-align:right;color:var(--muted);font-size:11px">加权总分</td><td></td><td style="font-size:18px;color:${fc}">${fin}</td></tr></tbody>`;
+  const fin=totalScr(), shown=fin===null?'-':fin, fc=colorOf(fin);
+  tblH+=`<tr><td colspan="3" style="text-align:right;color:var(--muted);font-size:11px">加权总分</td><td></td><td style="font-size:18px;color:${fc}">${shown}</td></tr></tbody>`;
   document.getElementById('res-table').innerHTML=tblH;
 
   // Big score
-  document.getElementById('res-score-big').textContent=fin;
+  document.getElementById('res-score-big').textContent=shown;
   document.getElementById('res-score-big').style.color=fc;
-  const gradeText=levelOf(fin);
-  const gradeColor=fin>=92?'var(--green)':fin>=82?'var(--blue)':'var(--gold)';
+  const gradeText=fin===null?tr('还有 {0} 项没打分',unscored()):levelOf(fin);
+  const gradeColor=fin===null?'#8a94ad':fin>=92?'var(--green)':fin>=82?'var(--blue)':'var(--gold)';
   document.getElementById('res-grade').textContent=gradeText;
   document.getElementById('res-grade').style.cssText=`background:${gradeColor}22;color:${gradeColor};border:1px solid ${gradeColor}55`;
 
@@ -1279,14 +1279,14 @@ function buildResult() {
   let cardsH='';
   cats.forEach((cat,i)=>{
     const s=getScr(i);
-    const col=s>=90?'var(--green)':s>=80?'var(--blue)':s>=70?'var(--gold)':'var(--red)';
+    const col=colorOf(s);
     const desc=getDesc(i);
     cardsH+=`<div class="res-card">
       <div class="res-head">
         <div><div class="res-title">${i+1}. ${esc(cat.name)}</div><div style="font-size:11px;color:var(--muted)">${tr('权重 {0}%', cat.weight)}</div></div>
         <div style="display:flex;align-items:center;gap:10px">
           <button class="btn btn-sm btn-ghost" onclick="cp(${i})">复制</button>
-          <div class="res-score" style="color:${col}">${s}</div>
+          <div class="res-score" style="color:${col}">${s===null?'-':s}</div>
         </div>
       </div>
       <div class="res-body">
@@ -1299,9 +1299,9 @@ function buildResult() {
   // Export text
   let txt=`${tr('年度KPI绩效自评')}\n${'═'.repeat(42)}\n\n`;
   cats.forEach((cat,i)=>{
-    txt+=`${tr('【{0}. {1}】  权重：{2}%', i+1, cat.name, cat.weight)}\n${tr('完成情况：')}\n${getDesc(i)}\n${tr('自评分数：{0} 分', getScr(i))}\n\n`;
+    txt+=`${tr('【{0}. {1}】  权重：{2}%', i+1, cat.name, cat.weight)}\n${tr('完成情况：')}\n${getDesc(i)}\n${getScr(i)===null?'':tr('自评分数：{0} 分', getScr(i))+'\n'}\n`;
   });
-  txt+=`${'─'.repeat(42)}\n${tr('加权总分：{0} 分  （{1}）', fin, levelOf(fin))}\n`;
+  if(fin!==null) txt+=`${'─'.repeat(42)}\n${tr('加权总分：{0} 分  （{1}）', fin, levelOf(fin))}\n`;
   document.getElementById('export-txt').textContent=txt;
 
   go(3);
@@ -1330,15 +1330,12 @@ function dlExcel(){
     [''],
     ['序号','个人关键业绩指标（KPIs）','完成情况描述','自评分数','权重（%）','加权得分'].map(x=>tr(x)),
   ];
-  let tot=0;
   cats.forEach((cat,i)=>{
     const s=getScr(i), w=cat.weight;
-    const ws=Math.round(s*w*10)/1000;
-    tot+=ws;
     const desc=(document.getElementById('rd'+i)?.innerText||getDesc(i)).trim();
-    rows.push([i+1, cat.name, desc, s, w+'%', ws]);
+    rows.push([i+1, cat.name, desc, s===null?'':s, w+'%', s===null?'':Math.round(s*w)/100]);
   });
-  rows.push(['','',tr('加权总分'), Math.round(tot*10)/10, '100%','']);
+  rows.push(['','',tr('加权总分'), '', '', totalScr()===null?'':totalScr()]);
 
   const ws=XLSX.utils.aoa_to_sheet(rows);
   ws['!cols']=[{wch:5},{wch:22},{wch:58},{wch:10},{wch:10},{wch:12}];
@@ -1360,10 +1357,10 @@ function dlExcel(){
   cats.forEach((cat,i)=>{
     const s=getScr(i),w=cat.weight;
     const grade=levelOf(s);
-    s2.push([cat.name,w+'%',s,(s*w/100).toFixed(1),grade]);
+    s2.push([cat.name,w+'%',s===null?'':s,s===null?'':Math.round(s*w)/100,grade]);
   });
-  const grand=Math.round(cats.reduce((a,_,i)=>a+getScr(i)*cats[i].weight/100,0)*10)/10;
-  s2.push(['',tr('合计'),'',grand,levelOf(grand)]);
+  const grand=totalScr();
+  s2.push(['',tr('合计'),'',grand===null?'':grand,levelOf(grand)]);
   const ws2=XLSX.utils.aoa_to_sheet(s2);
   ws2['!cols']=[{wch:22},{wch:8},{wch:10},{wch:10},{wch:12}];
   XLSX.utils.book_append_sheet(wb,ws2,tr('分数汇总'));
