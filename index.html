@@ -1,11 +1,72 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KPI自评生成器：把你做的事，变成值钱的话</title>
+<title>KPI Self-Review</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+// English by default, ?lang=zh for Chinese. The page is written in Chinese; EN maps each string.
+const LANG = new URLSearchParams(location.search).get('lang') === 'zh' ? 'zh' : 'en';
+const EN = {
+  '年度绩效自评': 'Annual review', 'KPI 自评生成器': 'KPI Self-Review', '把你做的事，变成值钱的话': 'You did the work. This helps you say so.',
+  '上传KPI表截图，AI自动读懂结构——你只需要填几个关键数据，剩下的交给我': 'Take a photo of your KPI sheet and jot down what you did. Get a review you can hand in.',
+  '截图/PDF自动识别': 'Reads photos and PDFs', '定性+定量混合指标': 'Numbers and non-numbers', '多级子指标+权重': 'Sub-items and weights', '实时加权总分': 'Live weighted score', '一键导出Excel': 'Exports to Excel',
+  '上传识别': 'Upload', '确认结构': 'Check', '填写自评': 'Fill in', '汇总导出': 'Export',
+  '需要 API Key 才能使用AI功能': 'You need an API key', '（上传识别、自动生成描述）': ' to read your sheet and polish your words.', '在': 'Get one at', '或': 'or',
+  '获取，填在下方。Key 只存在你的浏览器里，内容直接发给你选的 AI 服务商。': 'and paste it below. It stays in your browser, and your text goes straight to the provider you chose.',
+  '保存': 'Save', '重新输入': 'Change', '拖拽或点击上传 KPI 表': 'Drop your KPI sheet here, or click', '支持截图、拍照、PDF — AI 自动识别所有指标结构': 'A screenshot, a photo or a PDF. The items are read for you',
+  '🖼 截图': '🖼 Screenshot', '📱 手机拍照': '📱 Photo', '识别中…': 'Reading…', 'AI 正在读懂你的KPI表': 'Reading your KPI sheet', '识别指标结构、子条目和权重…': 'Finding items, sub-items and weights…',
+  '或者直接描述你的KPI': 'or type your KPIs', '文字输入': 'Type it in', '粘贴KPI表文字内容，或用自然语言描述你的指标': 'Paste the text of your sheet, or describe your goals in plain words',
+  '✦ AI 解析结构': '✦ Sort it for me', '手动搭建 →': 'Build it by hand →', '确认 KPI 结构': 'Check your KPIs', 'AI已识别以下结构，可以直接编辑': 'Here’s what was found. Edit anything',
+  '＋ 添加 KPI 大类': '＋ Add a KPI', '← 重新上传': '← Start over', '下一步：填写自评 →': 'Next: fill in what you did →', '加权总分': 'Weighted score', '满分 100 分 · 实时更新': 'Out of 100, updates as you go',
+  '✦ 全部 AI 生成': '✦ Write all', '← 修改结构': '← Edit KPIs', '生成汇总报告 ✦': 'Put it together ✦', '你的年度KPI加权总分': 'Your weighted score for the year', '点击各项描述可直接编辑': 'Click any text to edit it',
+  '📋 复制全文': '📋 Copy all', '⬇ 下载 Excel': '⬇ Download Excel', '📋 完整自评文本': '📋 Full text', '复制': 'Copy', '← 返回修改': '← Go back', 'sk-or-v1-... 或 sk-ant-...': 'sk-or-v1-... or sk-ant-...',
+  'KEY_SET': 'Key set', 'API Key 已保存 ✓': 'Key saved ✓', '已清除 API Key': 'Key removed', '请先在页面顶部填写 API Key': 'Add your API key at the top of the page first', '模型没有返回内容，请重试': 'The model sent nothing back. Try again',
+  'API错误：': 'API error: ', '没能读懂这张表': 'Could not make sense of this sheet', '识别完成 · {0}个大类': 'Done. {0} KPIs found', '识别失败，请手动输入': 'Could not read it. Type it in instead',
+  '识别失败：{0}\n\n可以改用下方「文字输入」手动录入': 'Could not read it: {0}\n\nYou can type your KPIs in below instead.', '请先输入KPI结构': 'Type your KPIs first', '解析中…': 'Sorting…', 'AI 解析失败，已按文字规则拆分：{0}': 'The model failed, so the text was split by line: {0}',
+  'KPI指标{0}': 'KPI {0}', '子指标{0}': 'Sub-item {0}', '子指标描述': 'Sub-item', 'KPI大类名称': 'KPI name', '删除': 'Delete', '＋ 添加子指标': '＋ Add a sub-item', '新指标': 'New KPI', '至少保留一个KPI大类': 'Keep at least one KPI',
+  '总权重 100%': 'Total weight 100%', '总权重 {0}%': 'Total weight {0}%', '权重总和为{0}%，确定继续？': 'The weights add up to {0}%. Continue?', '权重 {0}%': 'Weight {0}%', '你的完成情况（关键事实/数据）': 'What you did, with numbers',
+  '用大白话写你做了什么、关键数据是多少\n例：组织5场培训，200人参与，满意度91%': 'Plain words are fine.\ne.g. Ran 5 workshops, 200 people came, 91% were happy with them', '✦ AI 生成的绩效描述': '✦ The polished version', '点击左边的「AI 生成」按钮…': 'Press the button below…',
+  '自评分数（60–100）': 'Your score (60–100)', '未达成 65': 'Missed 65', '基本达成 75': 'Nearly 75', '达成 85': 'Met 85', '超额 95': 'Exceeded 95', '✦ AI 生成绩效描述': '✦ Write it for me', '请先填写完成情况': 'Write what you did first',
+  '生成失败，先保留你的原文：{0}': 'That failed, so your own words were kept: {0}', '生成中…': 'Writing…', '（未填写完成情况）': '(nothing written yet)', 'KPI大类': 'KPI', '权重': 'Weight', '自评分': 'Score', '分布': 'Spread', '加权得分': 'Weighted',
+  '超额完成': 'Exceeded', '达成预期': 'Met', '基本达成': 'Nearly met', '待提升': 'Needs work', '已复制 ✓': 'Copied ✓', '已复制全文 ✓': 'Copied ✓',
+  '年度KPI绩效自评': 'Annual KPI self-review', '【{0}. {1}】  权重：{2}%': '{0}. {1}  (weight {2}%)', '完成情况：': 'What was done:', '自评分数：{0} 分': 'Score: {0}', '加权总分：{0} 分  （{1}）': 'Weighted score: {0}  ({1})',
+  '序号': 'No.', '个人关键业绩指标（KPIs）': 'KPI', '完成情况描述': 'What was done', '自评分数': 'Score', '权重（%）': 'Weight (%)', 'KPI自评': 'Self-review', '分数汇总': 'Scores', '等级': 'Level', '合计': 'Total',
+  'EXAMPLE': `e.g.
+1. Grow repeat business (25%): renewals, upsell, customer visits
+2. Ship the new site (25%): design, launch, page speed
+3. Run the monthly report (20%): on time, no errors
+4. Help new people settle in (15%): onboarding guide, weekly check-ins
+5. Keep the budget on track (15%): monthly review, cut unused tools`,
+};
+function tr(k, ...a) {
+  let out = LANG === 'zh' ? (ZH[k] || k) : (Object.prototype.hasOwnProperty.call(EN, k) ? EN[k] : k);
+  a.forEach((v, i) => { out = out.split('{' + i + '}').join(v); });
+  return out;
+}
+const ZH = { 'KEY_SET': 'API Key 已配置', 'EXAMPLE': `例：
+1. 提升老客户复购（权重25%）：续约、增购、客户拜访
+2. 新官网上线（权重25%）：设计、上线、打开速度
+3. 月度报表（权重20%）：按时、零差错
+4. 带新人（权重15%）：上手手册、每周沟通
+5. 预算管理（权重15%）：每月复盘、停掉不用的工具` };
+function translate(root) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) {
+    const k = n.nodeValue.trim();
+    if (EN[k] && n.parentNode && !/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode.tagName)) n.nodeValue = n.nodeValue.replace(k, () => EN[k]);
+  }
+  (root.querySelectorAll ? [root, ...root.querySelectorAll('[placeholder]')] : []).forEach(e => {
+    const v = e.getAttribute && e.getAttribute('placeholder'); if (v && EN[v]) e.setAttribute('placeholder', EN[v]);
+  });
+}
+</script>
 <style>
+html:not(.ready) body{visibility:hidden}
+.lang{position:absolute;top:18px;right:20px;font-size:12px;color:var(--muted)}
+input[type=number].wt-inp,input[type=number].score-box{width:76px;flex:none}
+.lang a{color:var(--muted);text-decoration:none}.lang a.on{color:var(--text)}
 @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
 
 /* ── TOKENS ── */
@@ -501,7 +562,7 @@ body::before{
 }
 
 /* ── COMMON ── */
-input[type=text],input[type=number],textarea,select{
+input[type=text],input[type=password],input[type=number],textarea,select{
   width:100%;background:var(--bg);border:1px solid var(--border);
   border-radius:8px;color:var(--text);
   font-family:var(--font-body);font-size:13px;
@@ -540,15 +601,16 @@ textarea{min-height:70px}
 }
 .api-banner-body{flex:1}
 .api-key-row{display:flex;gap:8px;margin-top:8px}
-.api-key-row input{flex:1;font-family:monospace;font-size:12px}
+.api-key-row input[type=password]{flex:1;width:auto;font-family:monospace;font-size:12px}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <nav class="lang"><a href="?lang=en" data-lang="en">English</a> · <a href="?lang=zh" data-lang="zh">中文</a></nav>
 
   <!-- HERO -->
   <div class="hero">
-    <div class="hero-eyebrow">✦ AI驱动 · 年度绩效</div>
+    <div class="hero-eyebrow">年度绩效自评</div>
     <h1>KPI 自评生成器<br><em>把你做的事，变成值钱的话</em></h1>
     <p>上传KPI表截图，AI自动读懂结构——你只需要填几个关键数据，剩下的交给我</p>
     <div class="features">
@@ -639,12 +701,7 @@ textarea{min-height:70px}
     <div class="manual-panel">
       <h3>文字输入</h3>
       <p>粘贴KPI表文字内容，或用自然语言描述你的指标</p>
-      <textarea id="manual-txt" rows="5" placeholder="例：
-1. 提升组织效率（权重25%）：调整组织架构、引入核心人才、推进AI工具落地
-2. 人才梯队建设（权重25%）：制定培养计划、组织管理培训、落实PIP
-3. HR运营迭代（权重20%）：薪酬准确率100%、SSC满意度提升
-4. 文化建设（权重15%）：敬业度调研、文化活动落地
-5. 行政管理（权重15%）：预算精细化、数字化改造"></textarea>
+      <textarea id="manual-txt" rows="5" placeholder=""></textarea>
       <div style="display:flex;gap:10px;margin-top:12px;align-items:center">
         <button class="btn btn-primary" onclick="parseManual()">✦ AI 解析结构</button>
         <button class="btn btn-ghost" onclick="buildManual()">手动搭建 →</button>
@@ -752,7 +809,7 @@ if (API_KEY) {
   document.getElementById('api-key-input').value = API_KEY;
   document.getElementById('api-banner').style.display = 'none';
   document.getElementById('key-status-bar').style.display = 'flex';
-  document.getElementById('key-status-txt').textContent = 'API Key 已配置 · ' + API_KEY.substring(0,14) + '…';
+  document.getElementById('key-status-txt').textContent = tr('KEY_SET') + ' · ' + API_KEY.substring(0,14) + '…';
 }
 
 function saveKey() {
@@ -762,8 +819,8 @@ function saveKey() {
   localStorage.setItem('kpi_apikey', k);
   document.getElementById('api-banner').style.display = 'none';
   document.getElementById('key-status-bar').style.display = 'flex';
-  document.getElementById('key-status-txt').textContent = 'API Key 已配置 · ' + k.substring(0,14) + '…';
-  showToast('API Key 已保存 ✓');
+  document.getElementById('key-status-txt').textContent = tr('KEY_SET') + ' · ' + k.substring(0,14) + '…';
+  showToast(tr('API Key 已保存 ✓'));
 }
 
 function resetKey() {
@@ -772,7 +829,7 @@ function resetKey() {
   document.getElementById('api-key-input').value = '';
   document.getElementById('api-banner').style.display = 'flex';
   document.getElementById('key-status-bar').style.display = 'none';
-  showToast('已清除 API Key');
+  showToast(tr('已清除 API Key'));
 }
 
 
@@ -816,7 +873,7 @@ function fromOR(data) {
 //  OPENROUTER FETCH WRAPPER
 // ═══════════════════════════════════════
 async function orFetch(anthropicBody) {
-  if (!API_KEY) throw new Error('请先在页面顶部填写 API Key');
+  if (!API_KEY) throw new Error(tr('请先在页面顶部填写 API Key'));
   const direct = API_KEY.startsWith('sk-ant-');
   const res = await fetch(direct ? ANTHROPIC_URL : OPENROUTER_URL, {
     method: 'POST',
@@ -834,7 +891,7 @@ async function orFetch(anthropicBody) {
   const out = direct
     ? { content: [{ type: 'text', text: (raw.content || []).filter(b => b.type === 'text').map(b => b.text).join('') }] }
     : fromOR(raw);
-  if (!out.content[0].text.trim()) throw new Error('模型没有返回内容，请重试');
+  if (!out.content[0].text.trim()) throw new Error(tr('模型没有返回内容，请重试'));
   return out;
 }
 
@@ -884,22 +941,22 @@ async function handleFile(file) {
   const isImg = file.type.startsWith('image/');
   const mt = isImg ? (file.type || 'image/jpeg') : 'application/pdf';
 
-  showParsing('AI 正在读懂你的KPI表', '识别指标结构、子条目和权重…');
+  showParsing(tr('AI 正在读懂你的KPI表'), tr('识别指标结构、子条目和权重…'));
 
-  const extractPrompt = `请分析这张KPI表图片，提取所有KPI指标结构。
+  const extractPrompt = `Read this KPI sheet and list every KPI in it.
 
-输出格式（严格JSON，不要任何markdown、代码块、解释文字）：
-{"categories":[{"name":"KPI大类名称","weight":25,"subs":["子指标1完整描述","子指标2完整描述"]}]}
+Output strict JSON only. No markdown, no code block, no explanation:
+{"categories":[{"name":"KPI name","weight":25,"subs":["full text of sub-item 1","full text of sub-item 2"]}]}
 
-规则：
-- weight为整数（不带%）
-- 所有weight之和必须等于100
-- subs包含该大类下所有子指标的完整文字
-- 如无子指标则subs为空数组[]`;
+Rules:
+- Copy the text in the language it is written in. Do not translate
+- weight is an integer without %
+- All weights add up to 100
+- subs holds the full text of every sub-item, or [] if there are none`;
 
   try {
     const body = {
-      system: '你是数据提取助手。只输出合法JSON，不输出任何其他内容，不使用markdown代码块。',
+      system: 'You extract data. Output valid JSON and nothing else.',
       messages:[{role:'user',content:[
         {type: isImg ? 'image' : 'document',
          source:{type:'base64',media_type:mt,data:b64}},
@@ -910,7 +967,7 @@ async function handleFile(file) {
     const data = res;
 
 
-    if (data.error) throw new Error('API错误：' + (data.error.message||JSON.stringify(data.error)));
+    if (data.error) throw new Error(tr('API错误：') + (data.error.message||JSON.stringify(data.error)));
 
     const rawTxt = (data.content?.[0]?.text || '').trim();
 
@@ -928,20 +985,20 @@ async function handleFile(file) {
     }
 
     if (!parsed?.categories?.length) {
-      throw new Error(`模型返回内容无法解析为KPI结构。\n原始输出（前200字）：\n${rawTxt.substring(0,200)}`);
+      throw new Error(tr('没能读懂这张表'));
     }
 
     cats = parsed.categories;
     hideParsing();
-    document.getElementById('preview-status').textContent = `识别完成 · ${cats.length}个大类`;
+    document.getElementById('preview-status').textContent = tr('识别完成 · {0}个大类', cats.length);
     document.getElementById('preview-status').className = 'preview-status ok';
     renderEditor(); go(1);
   } catch(e) {
     hideParsing();
     console.error('Parse failed:', e);
-    document.getElementById('preview-status').textContent = '识别失败，请手动输入';
+    document.getElementById('preview-status').textContent = tr('识别失败，请手动输入');
     document.getElementById('preview-status').className = 'preview-status';
-    alert('识别失败：' + e.message + '\n\n可以改用下方"文字输入"方式手动录入KPI结构');
+    alert(tr('识别失败：{0}\n\n可以改用下方「文字输入」手动录入', e.message));
   }
 }
 
@@ -967,25 +1024,25 @@ function hideParsing() {
 
 async function parseManual() {
   const txt = document.getElementById('manual-txt').value.trim();
-  if (!txt) { alert('请先输入KPI结构'); return; }
-  showParsing('解析中…','');
-  const prompt = `将以下KPI描述解析为JSON，只输出JSON：
-{"categories":[{"name":"大类名","weight":数字,"subs":["子指标"]}]}
-如无明确权重则均分到总和100。内容：\n${txt}`;
+  if (!txt) { alert(tr('请先输入KPI结构')); return; }
+  showParsing(tr('解析中…'),'');
+  const prompt = `Turn this KPI description into JSON. Output only JSON:
+{"categories":[{"name":"KPI name","weight":number,"subs":["sub-item"]}]}
+Keep the language it is written in. If there are no weights, split 100 evenly. Text:\n${txt}`;
   try {
     const data = await orFetch({
       messages:[{role:'user',content:prompt}]
     });
     const m = (data.content?.[0]?.text||'').match(/\{[\s\S]*\}/);
     cats = m ? (JSON.parse(m[0]).categories||[]) : fallbackParse(txt);
-  } catch (e) { showToast('AI 解析失败，已按文字规则拆分：' + e.message); cats = fallbackParse(txt); }
+  } catch (e) { showToast(tr('AI 解析失败，已按文字规则拆分：{0}', e.message)); cats = fallbackParse(txt); }
   hideParsing(); renderEditor(); go(1);
 }
 
 function buildManual() {
-  cats = [{name:'KPI指标1',weight:40,subs:['子指标1','子指标2']},
-          {name:'KPI指标2',weight:30,subs:['子指标1']},
-          {name:'KPI指标3',weight:30,subs:[]}];
+  cats = [{name:tr('KPI指标{0}',1),weight:40,subs:[tr('子指标{0}',1),tr('子指标{0}',2)]},
+          {name:tr('KPI指标{0}',2),weight:30,subs:[tr('子指标{0}',1)]},
+          {name:tr('KPI指标{0}',3),weight:30,subs:[]}];
   renderEditor(); go(1);
 }
 
@@ -1015,7 +1072,7 @@ function makeCatCard(cat, ci) {
   const subsH = (cat.subs||[]).map((s,si)=>`
     <div class="sub-row" id="sr${ci}_${si}">
       <div class="sub-n">${si+1}</div>
-      <input type="text" class="sub-inp" value="${esc(s)}" placeholder="子指标描述" oninput="cats[${ci}].subs[${si}]=this.value">
+      <input type="text" class="sub-inp" value="${esc(s)}" placeholder="${tr('子指标描述')}" oninput="cats[${ci}].subs[${si}]=this.value">
       <button class="del-sub" onclick="delSub(${ci},${si})">×</button>
     </div>`).join('');
   d.innerHTML = `
@@ -1046,20 +1103,20 @@ function addSub(ci) {
   row.querySelector('input').focus();
 }
 function delSub(ci,si){cats[ci].subs.splice(si,1);renderEditor()}
-function addCat(){cats.push({name:'新指标',weight:0,subs:[]});renderEditor();setTimeout(()=>document.getElementById('cc'+(cats.length-1))?.scrollIntoView({behavior:'smooth'}),100)}
-function delCat(ci){if(cats.length<=1){showToast('至少保留一个KPI大类');return}cats.splice(ci,1);renderEditor()}
+function addCat(){cats.push({name:tr('新指标'),weight:0,subs:[]});renderEditor();setTimeout(()=>document.getElementById('cc'+(cats.length-1))?.scrollIntoView({behavior:'smooth'}),100)}
+function delCat(ci){if(cats.length<=1){showToast(tr('至少保留一个KPI大类'));return}cats.splice(ci,1);renderEditor()}
 
 function updateWt() {
   const total = cats.reduce((s,c)=>s+(+c.weight||0),0);
   const pill = document.getElementById('wt-pill');
-  document.getElementById('wt-val').textContent = `总权重 ${total}%`;
+  document.getElementById('wt-val').textContent = tr('总权重 {0}%', total);
   document.getElementById('wt-icon').textContent = total===100?'✓':'⚠';
   pill.className = 'weight-pill ' + (total===100?'ok':'warn');
 }
 
 function toFill() {
   const total = cats.reduce((s,c)=>s+(+c.weight||0),0);
-  if (total!==100 && !confirm(`权重总和为${total}%，确定继续？`)) return;
+  if (total!==100 && !confirm(tr('权重总和为{0}%，确定继续？', total))) return;
   buildFillCards(); go(2);
 }
 
@@ -1078,14 +1135,14 @@ function makeFillCard(cat, ci) {
   d.className = 'fill-card';
   const subsRef = cat.subs.length ?
     `<div class="sub-ref-box">${cat.subs.map((s,si)=>`
-      <div class="sub-ref-row"><span class="sub-ref-idx">「${si+1}」</span>${esc(s)}</div>`).join('')}
+      <div class="sub-ref-row"><span class="sub-ref-idx">${si+1}</span>${esc(s)}</div>`).join('')}
     </div>` : '';
 
   d.innerHTML = `
     <div class="fill-head">
       <div class="cat-badge">${ci+1}</div>
       <div class="fill-cat-name">${esc(cat.name)}</div>
-      <div class="fill-cat-wt">权重 ${cat.weight}%</div>
+      <div class="fill-cat-wt">${tr('权重 {0}%', cat.weight)}</div>
     </div>
     <div class="fill-body">
       ${subsRef}
@@ -1138,25 +1195,33 @@ function updateLive() {
 
 async function genOne(ci) {
   const inp = document.getElementById('inp'+ci)?.value.trim();
-  if (!inp) { showToast('请先填写完成情况'); return; }
+  if (!inp) { showToast(tr('请先填写完成情况')); return; }
   const btn = document.getElementById('aib'+ci);
   btn.classList.add('loading'); btn.disabled=true;
   const cat=cats[ci];
-  const subsLine=cat.subs.length?cat.subs.map((s,i)=>`${i+1}. ${s}`).join('\n'):'（无子指标）';
-  const prompt=`你是资深HR，帮员工写年度KPI绩效自评的"完成情况"描述。
+  const subsLine=cat.subs.length?cat.subs.map((s,i)=>`${i+1}. ${s}`).join('\n'):'-';
+  const prompt=LANG==='zh'?`帮我写年度KPI自评里这一项的"完成情况"。
 
 KPI大类：${cat.name}（权重${cat.weight}%）
 子指标：\n${subsLine}
 
-员工原始输入：\n${inp}
+我的原话：\n${inp}
 
-要求：只使用员工写到的事实和数字，不补充、不推算、不夸大；某个子指标没有内容，就写「【待补充】」。数据优先，结果先行，用①②③对应子指标，200字以内，主动语态，大厂HR汇报风格。直接输出描述，无需任何前言。`;
+要求：只使用我写到的事实和数字，不补充、不推算、不夸大；某个子指标没有内容，就写「【待补充】」。结果先行，数据优先，用①②③对应子指标，200字以内，主动语态，平实具体，不说套话。语言和我的原话一致。直接输出正文，无需任何前言。`
+  :`Write the "what was done" part of my annual self-review for this KPI.
+
+KPI: ${cat.name} (weight ${cat.weight}%)
+Sub-items:\n${subsLine}
+
+My own words:\n${inp}
+
+Rules: use only the facts and numbers I wrote. Don't add, estimate or exaggerate. If a sub-item has nothing, write [to add]. Result first, then the number. Number the points to match the sub-items. Up to 120 words, active voice, plain and specific, no buzzwords. Write in the language of my own words. Output the text only.`;
   try {
     const r=await orFetch({messages:[{role:'user',content:prompt}]});
     const d=r;
     document.getElementById('out'+ci).value=d.content?.[0]?.text||'';
   } catch (e) {
-    showToast('AI 生成失败：' + e.message);
+    showToast(tr('生成失败，先保留你的原文：{0}', e.message));
     document.getElementById('out'+ci).value=inp;
   }
   btn.classList.remove('loading'); btn.disabled=false;
@@ -1164,17 +1229,19 @@ KPI大类：${cat.name}（权重${cat.weight}%）
 
 async function genAll() {
   const btn=document.getElementById('gen-all-btn');
-  btn.disabled=true; btn.textContent='生成中…';
+  btn.disabled=true; btn.textContent=tr('生成中…');
   for(let i=0;i<cats.length;i++){
     if(document.getElementById('inp'+i)?.value.trim()) await genOne(i);
   }
-  btn.disabled=false; btn.textContent='✦ 全部 AI 生成';
+  btn.disabled=false; btn.textContent=tr('✦ 全部 AI 生成');
 }
+
+const levelOf = n => tr(n>=92?'超额完成':n>=82?'达成预期':n>=72?'基本达成':'待提升');
 
 function getDesc(ci) {
   return document.getElementById('out'+ci)?.value.trim() ||
          document.getElementById('inp'+ci)?.value.trim() ||
-         '（未填写完成情况）';
+         tr('（未填写完成情况）');
 }
 
 // ═══════════════════════════════════════
@@ -1203,7 +1270,7 @@ function buildResult() {
   // Big score
   document.getElementById('res-score-big').textContent=fin;
   document.getElementById('res-score-big').style.color=fc;
-  const gradeText=fin>=92?'超额完成':fin>=82?'达成预期':fin>=72?'基本达成':'待提升';
+  const gradeText=levelOf(fin);
   const gradeColor=fin>=92?'var(--green)':fin>=82?'var(--blue)':'var(--gold)';
   document.getElementById('res-grade').textContent=gradeText;
   document.getElementById('res-grade').style.cssText=`background:${gradeColor}22;color:${gradeColor};border:1px solid ${gradeColor}55`;
@@ -1216,7 +1283,7 @@ function buildResult() {
     const desc=getDesc(i);
     cardsH+=`<div class="res-card">
       <div class="res-head">
-        <div><div class="res-title">${i+1}. ${esc(cat.name)}</div><div style="font-size:11px;color:var(--muted)">权重 ${cat.weight}%</div></div>
+        <div><div class="res-title">${i+1}. ${esc(cat.name)}</div><div style="font-size:11px;color:var(--muted)">${tr('权重 {0}%', cat.weight)}</div></div>
         <div style="display:flex;align-items:center;gap:10px">
           <button class="btn btn-sm btn-ghost" onclick="cp(${i})">复制</button>
           <div class="res-score" style="color:${col}">${s}</div>
@@ -1230,11 +1297,11 @@ function buildResult() {
   document.getElementById('res-cards').innerHTML=cardsH;
 
   // Export text
-  let txt=`年度KPI绩效自评\n${'═'.repeat(42)}\n\n`;
+  let txt=`${tr('年度KPI绩效自评')}\n${'═'.repeat(42)}\n\n`;
   cats.forEach((cat,i)=>{
-    txt+=`【${i+1}. ${cat.name}】  权重：${cat.weight}%\n完成情况：\n${getDesc(i)}\n自评分数：${getScr(i)} 分\n\n`;
+    txt+=`${tr('【{0}. {1}】  权重：{2}%', i+1, cat.name, cat.weight)}\n${tr('完成情况：')}\n${getDesc(i)}\n${tr('自评分数：{0} 分', getScr(i))}\n\n`;
   });
-  txt+=`${'─'.repeat(42)}\n加权总分：${fin} 分  （${fin>=92?'超额完成':fin>=82?'达成预期':fin>=72?'基本达成':'待提升'}）\n`;
+  txt+=`${'─'.repeat(42)}\n${tr('加权总分：{0} 分  （{1}）', fin, levelOf(fin))}\n`;
   document.getElementById('export-txt').textContent=txt;
 
   go(3);
@@ -1243,12 +1310,12 @@ function buildResult() {
 function cp(i){
   const el=document.getElementById('rd'+i);
   navigator.clipboard.writeText(el.innerText||el.textContent||'');
-  showToast('已复制 ✓');
+  showToast(tr('已复制 ✓'));
 }
 
 function copyAll(){
   navigator.clipboard.writeText(document.getElementById('export-txt').textContent);
-  showToast('已复制全文 ✓');
+  showToast(tr('已复制全文 ✓'));
 }
 
 // ═══════════════════════════════════════
@@ -1259,9 +1326,9 @@ function dlExcel(){
 
   // Sheet 1
   const rows=[
-    ['年度KPI绩效自评表','','','','',''],
+    [tr('年度KPI绩效自评'),'','','','',''],
     [''],
-    ['序号','个人关键业绩指标（KPIs）','完成情况描述','自评分数','权重（%）','加权得分'],
+    ['序号','个人关键业绩指标（KPIs）','完成情况描述','自评分数','权重（%）','加权得分'].map(x=>tr(x)),
   ];
   let tot=0;
   cats.forEach((cat,i)=>{
@@ -1271,7 +1338,7 @@ function dlExcel(){
     const desc=(document.getElementById('rd'+i)?.innerText||getDesc(i)).trim();
     rows.push([i+1, cat.name, desc, s, w+'%', ws]);
   });
-  rows.push(['','','加权总分', Math.round(tot*10)/10, '100%','']);
+  rows.push(['','',tr('加权总分'), Math.round(tot*10)/10, '100%','']);
 
   const ws=XLSX.utils.aoa_to_sheet(rows);
   ws['!cols']=[{wch:5},{wch:22},{wch:58},{wch:10},{wch:10},{wch:12}];
@@ -1282,27 +1349,27 @@ function dlExcel(){
     rowH.push({hpt:Math.max(42,Math.ceil(desc.length/28)*16)});
   });
   ws['!rows']=rowH;
-  XLSX.utils.book_append_sheet(wb,ws,'KPI自评');
+  XLSX.utils.book_append_sheet(wb,ws,tr('KPI自评'));
 
   // Sheet 2: summary
   const s2=[
-    ['分数汇总','','','',''],
+    [tr('分数汇总'),'','','',''],
     [''],
-    ['KPI大类','权重','自评分','加权得分','等级'],
+    ['KPI大类','权重','自评分','加权得分','等级'].map(x=>tr(x)),
   ];
   cats.forEach((cat,i)=>{
     const s=getScr(i),w=cat.weight;
-    const grade=s>=92?'超额完成':s>=82?'达成预期':s>=72?'基本达成':'未达成';
+    const grade=levelOf(s);
     s2.push([cat.name,w+'%',s,(s*w/100).toFixed(1),grade]);
   });
   const grand=Math.round(cats.reduce((a,_,i)=>a+getScr(i)*cats[i].weight/100,0)*10)/10;
-  s2.push(['','合计','',grand,grand>=92?'超额完成':grand>=82?'达成预期':'待提升']);
+  s2.push(['',tr('合计'),'',grand,levelOf(grand)]);
   const ws2=XLSX.utils.aoa_to_sheet(s2);
   ws2['!cols']=[{wch:22},{wch:8},{wch:10},{wch:10},{wch:12}];
-  XLSX.utils.book_append_sheet(wb,ws2,'分数汇总');
+  XLSX.utils.book_append_sheet(wb,ws2,tr('分数汇总'));
 
   const d=new Date();
-  XLSX.writeFile(wb,`KPI自评_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`);
+  XLSX.writeFile(wb,`${LANG==='zh'?'KPI自评':'KPI-self-review'}_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`);
 }
 
 function pad(n){return String(n).padStart(2,'0')}
@@ -1331,6 +1398,19 @@ function showToast(msg){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>t.style.opacity='0',2200);
 }
+
+document.documentElement.lang = LANG;
+document.getElementById('manual-txt').placeholder = tr('EXAMPLE');
+document.querySelectorAll('.lang a').forEach(a => a.classList.toggle('on', a.dataset.lang === LANG));
+if (LANG === 'zh') document.title = 'KPI 自评生成器';
+else {
+  translate(document.body);
+  new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(n => {
+    if (n.nodeType === 1) translate(n);
+    else if (n.nodeType === 3 && n.parentNode && !n.parentNode.isContentEditable && EN[n.nodeValue.trim()]) n.nodeValue = EN[n.nodeValue.trim()];
+  }))).observe(document.body, { childList: true, subtree: true });
+}
+document.documentElement.classList.add('ready');
 </script>
 </body>
 </html>

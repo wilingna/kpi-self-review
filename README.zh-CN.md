@@ -6,7 +6,7 @@
 
 拍一张 KPI 表，随手记下你做了什么，拿走一份带加权分数的自评和 Excel。
 
-👉 **[打开网页](https://wilingna.github.io/kpi-self-review/)**
+👉 **[打开网页](https://wilingna.github.io/kpi-self-review/?lang=zh)**
 
 <img src="docs/screenshot.png" width="100%" alt="KPI 自评生成器" />
 

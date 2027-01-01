@@ -30,8 +30,6 @@ Reviews are private, so there's no server in the middle. What you upload and typ
 - **On your computer:** download this repo and double-click `index.html`
 - **On your own site:** see [`DEPLOY.md`](DEPLOY.md)
 
-The interface is in Chinese.
-
 ---
 
 ## License

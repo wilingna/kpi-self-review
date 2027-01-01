@@ -1,21 +1,17 @@
-# 部署指南
+# Put it on your own site
 
-这是一个单文件网页，不需要服务器。用户填自己的 API Key，浏览器直接连 AI 服务商。
+It's one HTML file. No server. Everyone uses their own API key, and the browser talks to the AI provider directly.
 
-## 部署到 GitHub Pages
+## GitHub Pages
 
-1. Fork 本仓库
-2. 仓库 → **Settings → Pages** → Source 选 `Deploy from a branch`，分支 `main`，目录 `/ (root)`
-3. 等 1–2 分钟，访问 `https://你的用户名.github.io/kpi-self-review/`
+1. Fork this repo
+2. Go to **Settings → Pages**, choose `Deploy from a branch`, then `main` and `/ (root)`
+3. Wait a minute or two, then open `https://your-name.github.io/kpi-self-review/`
 
-## 本地使用
+## Change the model
 
-双击 `index.html` 即可。
+Edit `OPENROUTER_MODEL` or `ANTHROPIC_MODEL` in `index.html`.
 
-## 换模型
+## If you used the old Cloudflare Worker
 
-改 `index.html` 里的 `OPENROUTER_MODEL` 或 `ANTHROPIC_MODEL`。
-
-## 为什么不再提供中转服务器代码
-
-旧版附带的 Cloudflare Worker 没有身份验证：任何人知道地址，都能用部署者的 Key 调用模型。如果你部署过它，请停用该 Worker，并更换里面的 Key。
+Early versions came with a relay server that had no login. Anyone who found the address could spend your key. If you deployed it, turn it off and replace the key.
