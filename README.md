@@ -18,7 +18,7 @@ Take a photo of your KPI sheet, jot down what you did, and get a self-review wit
 4. Write what you did in plain words, numbers included
 5. Let AI polish it, set your scores, export
 
-Gaps are marked 【待补充】 for you to fill in. Check every number before you submit.
+Gaps are marked for you to fill in. Check every number before you submit.
 
 ## Your data
 
@@ -37,7 +37,3 @@ The interface is in Chinese.
 ## License
 
 MIT
-
----
-
-Built by [Wiling](https://github.com/wilingna)
